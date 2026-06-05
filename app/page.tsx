@@ -1,65 +1,312 @@
-import Image from "next/image";
-
+"use client";
+import { useEffect, useMemo, useState } from "react";
+import Header from "../components/Header";
+import StatsCard from "../components/StatsCard";
+import TaskForm from "../components/TaskForm";
+import TaskList from "../components/TaskList";
+import { Task } from "../types/task";
+import { DropResult } from "@hello-pangea/dnd";
+import { translations } from "../translations";
 export default function Home() {
+
+const [language, setLanguage] =
+  useState<"ar" | "en">("ar");
+  const t = translations[language];
+useEffect(() => {
+
+  document.body.dir =
+    language === "ar"
+      ? "rtl"
+      : "ltr";
+
+}, [language]);
+
+
+ const [tasks, setTasks] =
+  useState<Task[]>([]);
+  useEffect(() => {
+
+  const savedTasks =
+    localStorage.getItem("tasks");
+
+  if (savedTasks) {
+    setTasks(JSON.parse(savedTasks));
+  }
+
+}, []);
+
+  const [search, setSearch] = useState("");
+
+  const [filter, setFilter] = useState<
+    "الكل" | "مكتملة" | "غير مكتملة"
+  >("الكل");
+
+  const [categoryFilter, setCategoryFilter] = useState<
+    "الكل" | "عمل" | "دراسة" | "شخصي"
+  >("الكل");
+
+  useEffect(() => {
+    localStorage.setItem("tasks", JSON.stringify(tasks));
+  }, [tasks]);
+
+  const addTask = (task: Task) => {
+    setTasks((prev) => [task, ...prev]);
+  };
+
+  const deleteTask = (id: number) => {
+    setTasks(tasks.filter((task) => task.id !== id));
+  };
+
+  const toggleTask = (id: number) => {
+    setTasks(
+      tasks.map((task) =>
+        task.id === id
+          ? { ...task, completed: !task.completed }
+          : task
+      )
+    );
+  };
+
+  const filteredTasks = useMemo(() => {
+    return tasks.filter((task) => {
+
+      const matchesSearch = task.title
+        .toLowerCase()
+        .includes(search.toLowerCase());
+
+      const matchesStatus =
+        filter === "الكل"
+          ? true
+          : filter === "مكتملة"
+          ? task.completed
+          : !task.completed;
+
+      const matchesCategory =
+        categoryFilter === "الكل"
+          ? true
+          : task.category === categoryFilter;
+
+      return (
+        matchesSearch &&
+        matchesStatus &&
+        matchesCategory
+      );
+    });
+  }, [tasks, search, filter, categoryFilter]);
+
+  const totalTasks = tasks.length;
+
+  const completedTasks = tasks.filter(
+    (task) => task.completed
+  ).length;
+
+  const urgentTasks = tasks.filter(
+    (task) => task.priority === "عالية"
+  ).length;
+
+  const completionRate =
+    totalTasks === 0
+      ? 0
+      : Math.round(
+          (completedTasks / totalTasks) * 100
+        );
+
+const handleDragEnd = (
+  result: DropResult
+) => {
+
+  if (!result.destination) return;
+
+  const items = Array.from(tasks);
+
+  const [reorderedItem] = items.splice(
+    result.source.index,
+    1
+  );
+
+  items.splice(
+    result.destination.index,
+    0,
+    reorderedItem
+  );
+
+  setTasks(items);
+};
+
+        
+
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the page.tsx file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="app">
+      <div className="container">
+
+        <Header
+  search={search}
+  setSearch={setSearch}
+  t={t}
+  language={language}
+  setLanguage={setLanguage}
+/>
+
+        <div className="stats-grid">
+
+          <StatsCard
+            title={t.totalTasks}
+            value={totalTasks}
+          />
+
+          <StatsCard
+           title={t.completionRate}
+            value={`${completionRate}%`}
+          />
+
+          <StatsCard
+            title={t.urgentTasks}
+            value={urgentTasks}
+          />
+
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={16}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+
+        <div className="main-content">
+
+          <div className="task-section">
+
+            <div className="task-top">
+
+              <TaskForm
+  addTask={addTask}
+  t={t}
+/>
+
+              <div className="filters">
+
+                <button
+                  className={
+                    filter === t.all
+                      ? "active"
+                      : ""
+                  }
+                  onClick={() =>
+                    setFilter("الكل")
+                  }
+                >
+                   {t.all}
+                </button>
+
+                <button
+                  className={
+                    filter === "مكتملة"
+                      ? "active"
+                      : ""
+                  }
+                  onClick={() =>
+                    setFilter("مكتملة")
+                  }
+                >
+                 {t.completed}
+                </button>
+
+                <button
+                  className={
+                    filter === "غير مكتملة"
+                      ? "active"
+                      : ""
+                  }
+                  onClick={() =>
+                    setFilter("غير مكتملة")
+                  }
+                >
+                 {t.notCompleted}
+                </button>
+
+                <select
+  value={categoryFilter}
+  onChange={(e) =>
+    setCategoryFilter(
+      e.target.value as
+        | "الكل"
+        | "عمل"
+        | "دراسة"
+        | "شخصي"
+    )
+  }
+>
+  <option value="الكل">
+    {t.Alltask}
+  </option>
+
+  <option value="عمل">
+    {t.work}
+  </option>
+
+  <option value="دراسة">
+    {t.study}
+  </option>
+
+  <option value="شخصي">
+    {t.personal}
+  </option>
+</select>
+
+              </div>
+            </div>
+
+      <TaskList
+  tasks={filteredTasks}
+  deleteTask={deleteTask}
+  toggleTask={toggleTask}
+  handleDragEnd={handleDragEnd}
+  t={t}
+/>
+
+          </div>
+
+          <div className="sidebar">
+
+            <h2>{t.sections}</h2>
+
+            <div className="category-item">
+              <span>{t.work}</span>
+
+              <span>
+                {
+                  tasks.filter(
+                    (task) =>
+                      task.category === "عمل"
+                  ).length
+                }
+              </span>
+            </div>
+
+            <div className="category-item">
+              <span>{t.study}</span>
+
+              <span>
+                {
+                  tasks.filter(
+                    (task) =>
+                      task.category === "دراسة"
+                  ).length
+                }
+              </span>
+            </div>
+
+            <div className="category-item">
+              <span>{t.personal}</span>
+
+              <span>
+                {
+                  tasks.filter(
+                    (task) =>
+                      task.category === "شخصي"
+                  ).length
+                }
+              </span>
+            </div>
+
+          </div>
+
         </div>
-      </main>
+      </div>
     </div>
   );
 }
